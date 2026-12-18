@@ -19,6 +19,9 @@ import (
 func TestGenerateQwenRequestAndResponse(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("X-DashScope-OssResourceResolve"); got != "" {
+			t.Errorf("unexpected oss resolve header for inline data: %q", got)
+		}
 		raw, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Errorf("read body: %v", err)
@@ -134,5 +137,66 @@ func TestQwenRejectsFileID(t *testing.T) {
 	}
 	if requests.Load() != 0 {
 		t.Fatalf("server received %d requests, want 0", requests.Load())
+	}
+}
+
+func TestGenerateQwenAddsOssHeaderAndExtraHeaders(t *testing.T) {
+	var (
+		resolveHeader string
+		extraHeader   string
+		imageURL      string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resolveHeader = r.Header.Get("X-DashScope-OssResourceResolve")
+		extraHeader = r.Header.Get("X-Test")
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read body: %v", err)
+			return
+		}
+		var body map[string]any
+		if err := json.Unmarshal(raw, &body); err != nil {
+			t.Errorf("decode body: %v", err)
+			return
+		}
+		messages := body["messages"].([]any)
+		content := messages[0].(map[string]any)["content"].([]any)
+		imageURL = content[0].(map[string]any)["image_url"].(map[string]any)["url"].(string)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"qwen-resp-oss","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	chatModel, err := qwen.NewChatModel(context.Background(), &qwen.Config{
+		APIKey:       "qwen-key",
+		BaseURL:      server.URL,
+		Model:        "qwen3-vl-plus",
+		ExtraHeaders: map[string]string{"X-Test": "1"},
+	})
+	if err != nil {
+		t.Fatalf("NewChatModel: %v", err)
+	}
+	ossURL := "oss://dashscope-instant/xxx/2026-12-18/xxx/cat.png"
+	response, err := chatModel.Generate(context.Background(), []*schema.Message{{
+		Role: schema.User,
+		UserInputMultiContent: []schema.MessageInputPart{{
+			Type:  schema.ChatMessagePartTypeImageURL,
+			Image: &schema.MessageInputImage{MessagePartCommon: schema.MessagePartCommon{URL: &ossURL}},
+		}},
+	}})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if response.Content != "ok" {
+		t.Fatalf("response = %+v", response)
+	}
+	if resolveHeader != "enable" {
+		t.Fatalf("X-DashScope-OssResourceResolve = %q, want enable", resolveHeader)
+	}
+	if extraHeader != "1" {
+		t.Fatalf("X-Test = %q, want 1", extraHeader)
+	}
+	if imageURL != ossURL {
+		t.Fatalf("image_url = %q", imageURL)
 	}
 }

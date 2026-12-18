@@ -18,6 +18,7 @@ import (
 type preparedRequest struct {
 	body          []byte
 	callbackInput *model.CallbackInput
+	headers       map[string]string
 }
 
 func (c *Client) prepare(in []*schema.Message, stream bool, opts ...model.Option) (*preparedRequest, error) {
@@ -98,7 +99,11 @@ func (c *Client) prepare(in []*schema.Message, stream bool, opts ...model.Option
 			Stop:        append([]string(nil), options.Stop...),
 		},
 	}
-	return &preparedRequest{body: body, callbackInput: callbackInput}, nil
+	var headers map[string]string
+	if c.kind == KindQwen && usesOssImageURL(messages) {
+		headers = map[string]string{"X-DashScope-OssResourceResolve": "enable"}
+	}
+	return &preparedRequest{body: body, callbackInput: callbackInput, headers: headers}, nil
 }
 
 func derefInt(value *int) int {
@@ -115,10 +120,16 @@ func derefFloat32(value *float32) float32 {
 	return *value
 }
 
-func (c *Client) doRequest(ctx context.Context, body []byte, stream bool) (*http.Response, error) {
+func (c *Client) doRequest(ctx context.Context, body []byte, stream bool, headers map[string]string) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("%s: build request: %w", c.typeName, err)
+	}
+	for key, value := range c.extraHeaders {
+		request.Header.Set(key, value)
+	}
+	for key, value := range headers {
+		request.Header.Set(key, value)
 	}
 	request.Header.Set("Content-Type", "application/json")
 	if c.apiKey != "" {
@@ -154,7 +165,7 @@ func (c *Client) Generate(ctx context.Context, in []*schema.Message, opts ...mod
 		}
 	}()
 
-	response, err := c.doRequest(ctx, prepared.body, false)
+	response, err := c.doRequest(ctx, prepared.body, false, prepared.headers)
 	if err != nil {
 		return nil, err
 	}

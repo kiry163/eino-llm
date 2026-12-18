@@ -26,7 +26,7 @@ func (c *Client) Stream(ctx context.Context, in []*schema.Message, opts ...model
 	}
 	ctx = callbacks.OnStart(ctx, prepared.callbackInput)
 
-	response, err := c.doRequest(ctx, prepared.body, true)
+	response, err := c.doRequest(ctx, prepared.body, true, prepared.headers)
 	if err != nil {
 		callbacks.OnError(ctx, err)
 		return nil, err

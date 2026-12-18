@@ -32,6 +32,7 @@ type Config struct {
 	Model          string
 	Timeout        time.Duration
 	HTTPClient     *http.Client
+	ExtraHeaders   map[string]string
 	Temperature    *float32
 	TopP           *float32
 	MaxTokens      *int
@@ -48,6 +49,7 @@ type Client struct {
 	endpoint       string
 	model          string
 	httpClient     *http.Client
+	extraHeaders   map[string]string
 	temperature    *float32
 	topP           *float32
 	maxTokens      *int
@@ -86,6 +88,13 @@ func New(cfg Config) (*Client, error) {
 			extraFields[key] = value
 		}
 	}
+	var extraHeaders map[string]string
+	if len(cfg.ExtraHeaders) > 0 {
+		extraHeaders = make(map[string]string, len(cfg.ExtraHeaders))
+		for key, value := range cfg.ExtraHeaders {
+			extraHeaders[key] = value
+		}
+	}
 	return &Client{
 		kind:           cfg.Kind,
 		typeName:       typeName,
@@ -93,6 +102,7 @@ func New(cfg Config) (*Client, error) {
 		endpoint:       endpoint,
 		model:          modelName,
 		httpClient:     httpClient,
+		extraHeaders:   extraHeaders,
 		temperature:    cloneFloat32(cfg.Temperature),
 		topP:           cloneFloat32(cfg.TopP),
 		maxTokens:      cloneInt(cfg.MaxTokens),

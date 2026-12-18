@@ -28,6 +28,8 @@ type Config struct {
 	MaxTokens      *int
 	Stop           []string
 	EnableThinking *bool
+	// ExtraHeaders 会附加到每次模型请求的 HTTP 请求头。
+	ExtraHeaders map[string]string
 	// ExtraFields 会合并到请求体顶层，可用于传递供应商扩展字段。
 	ExtraFields map[string]any
 }
@@ -60,6 +62,7 @@ func NewChatModel(_ context.Context, cfg *Config) (*ChatModel, error) {
 		Model:          cfg.Model,
 		Timeout:        cfg.Timeout,
 		HTTPClient:     cfg.HTTPClient,
+		ExtraHeaders:   cfg.ExtraHeaders,
 		Temperature:    cfg.Temperature,
 		TopP:           cfg.TopP,
 		MaxTokens:      cfg.MaxTokens,

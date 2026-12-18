@@ -67,6 +67,21 @@ type wireFunctionCall struct {
 	Arguments string `json:"arguments"`
 }
 
+func usesOssImageURL(messages []wireMessage) bool {
+	for _, message := range messages {
+		parts, ok := message.Content.([]wireContentPart)
+		if !ok {
+			continue
+		}
+		for _, part := range parts {
+			if part.ImageURL != nil && strings.HasPrefix(strings.ToLower(strings.TrimSpace(part.ImageURL.URL)), "oss://") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func buildMessages(in []*schema.Message, kind Kind) ([]wireMessage, error) {
 	out := make([]wireMessage, 0, len(in))
 	for i, msg := range in {

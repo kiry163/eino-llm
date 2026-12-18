@@ -16,7 +16,9 @@ OpenAI 兼容 Chat Completions 接口。
 - 内容块：`text`、`image_url`（`URL` 或 `Base64Data`，序列化为 data URL）
 - DeepSeek：支持 `image` 的 `FileID` 字段序列化为 `{"type":"file","file_id":"..."}`；
   `EnableThinking` 映射为顶层 `thinking: {"type":"enabled"|"disabled"}`
-- Qwen：`EnableThinking` 映射为顶层 `enable_thinking`
+- Qwen：`EnableThinking` 映射为顶层 `enable_thinking`；消息里出现 `oss://` 图片 URL 时自动附带
+  `X-DashScope-OssResourceResolve: enable` 请求头
+- 两个供应商都支持 `ExtraHeaders` 附加自定义 HTTP 请求头
 - 工具定义、`tool_choice`、`ReasoningContent` 回传、缓存 token 与 reasoning token 用量
 - 实现 `IsCallbacksEnabled() = true`，在每次模型调用上发出 eino typed callbacks
 - `assistant` 消息携带图片会在请求前报错
